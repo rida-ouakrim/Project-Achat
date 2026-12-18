@@ -144,7 +144,7 @@ const RequesterDashboard = () => {
     const isCkd = userCompany.includes('CKD');
     const isSuccursale = userCompany.includes('SUCCURSALE');
     const companyDisplayName = isSomabus ? 'SOMABUS' : isCkd ? 'CKD' : isSuccursale ? `Succursale MAN Truck & Bus${userCity ? ' - ' + userCity : ''}` : 'MAN Truck & Bus Maroc';
-    const companyLogo = isSomabus ? '/somabus_logo.png' : '/logo.png';
+    const companyLogo = (isSomabus || isCkd) ? '/somabus_logo.png' : '/logo.png';
     const docTitle = `Fiche_Demande_Achat_${isSomabus ? 'SOMABUS' : isCkd ? 'CKD' : isSuccursale ? ('Succursale_' + (userCity || '')) : 'SEFAMAR'}`;
 
     const validItems = items.filter(it => it.product && it.product.trim());
@@ -668,7 +668,7 @@ const RequesterDashboard = () => {
                           fontWeight: 600,
                           display: 'inline-block'
                         }}>
-                          Validé ({req.validated_by_name === 'man@sefamar.ma' ? 'Mme EL MANSOURI' : req.validated_by_name === 'chadi@sefamar.ma' ? 'Chadi' : req.validated_by_name === 'obelkadi.man@sefamar.ma' ? 'O. BELKADI (Commercial)' : req.validated_by_name === 'g.benelhassane@sefamar.ma' ? 'Mme BENELHASSANE' : req.validated_by_name || 'Achats'})
+                          Validé ({req.validated_by_name === 'man@sefamar.ma' ? 'Mme EL MANSOURI' : req.validated_by_name === 'chadi@sefamar.ma' ? 'Chadi' : req.validated_by_name === 'obelkadi.man@sefamar.ma' ? 'O. BELKADI (Commercial)' : req.validated_by_name === 'g.benelhassane@sefamar.ma' ? 'Mme BENELHASSANE' : req.validated_by_name || 'Validé'})
                         </span>
                       ) : isAccountingUser ? (
                         <span className="badge" style={{

@@ -96,6 +96,7 @@ class PurchaseRequestSerializer(serializers.ModelSerializer):
     requester_department = serializers.ReadOnlyField(source='requester.profile.department')
     validated_by_username = serializers.ReadOnlyField(source='validated_by.username')
     validated_by_name = serializers.SerializerMethodField()
+    validated_by_role = serializers.ReadOnlyField(source='validated_by.profile.role')
     assigned_validator_id = serializers.ReadOnlyField(source='requester.profile.validator_id')
     assigned_validator_name = serializers.ReadOnlyField(source='requester.profile.validator.username')
     assigned_validator_ids = serializers.SerializerMethodField()
@@ -109,7 +110,7 @@ class PurchaseRequestSerializer(serializers.ModelSerializer):
             'department', 'requester_department',
             'assignment', 'observation', 
             'date_created', 'status', 'receipt_pdf', 'request_pdf', 'refusal_reason', 'items',
-            'is_validated', 'validated_by', 'validated_by_name', 'validated_by_username',
+            'is_validated', 'validated_by', 'validated_by_name', 'validated_by_username', 'validated_by_role',
             'assigned_validator_id', 'assigned_validator_name', 'assigned_validator_ids'
         ]
         read_only_fields = ['order_number', 'date_created']

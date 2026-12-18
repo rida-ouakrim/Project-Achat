@@ -143,6 +143,24 @@ const PurchasingDashboard = () => {
 
   const userId = localStorage.getItem('userId');
 
+  const formatValidatorName = (req) => {
+    if (!req) return '';
+    const raw = req.validated_by_name || req.validated_by_username || '';
+    if (!raw) return '';
+    if (raw === 'man@sefamar.ma') return 'Mme EL MANSOURI';
+    if (raw === 'chadi@sefamar.ma') return 'Chadi Ismail';
+    if (raw === 'obelkadi.man@sefamar.ma') return 'O. BELKADI (Commercial)';
+    if (raw === 'g.benelhassane@sefamar.ma') return 'Mme BENELHASSANE';
+    return raw;
+  };
+
+  const isPurchasingValidator = (req) => {
+    if (!req) return false;
+    return req.validated_by_role === 'purchasing' ||
+      (req.validated_by_username || '').toLowerCase() === 'achat@sefamar.ma' ||
+      (req.validated_by_name || '').toLowerCase() === 'achat@sefamar.ma';
+  };
+
   const handleValidatePaper = async (requestId) => {
     try {
       await validateRequest(requestId, userId);
@@ -382,7 +400,7 @@ const PurchasingDashboard = () => {
 
     // Nom du document lorsqu'il est téléchargé / enregistré au format PDF
     const docTitle = `Demande_Achat_${isSuccursale ? ('Succursale_' + (city || '')) : comp}_${req.order_number}`;
-    const companyLogo = isSomabus ? '/somabus_logo.png' : '/logo.png';
+    const companyLogo = (isSomabus || isCkd) ? '/somabus_logo.png' : '/logo.png';
     const companyDisplayName = isSomabus ? 'SOMABUS' : isCkd ? 'CKD' : isSuccursale ? `Succursale MAN Truck & Bus${city ? ' - ' + city : ''}` : 'MAN Truck & Bus Maroc (SEFAMAR)';
 
     const itemsHtml = (req.items || []).map(it => `
@@ -391,6 +409,15 @@ const PurchasingDashboard = () => {
         <td style="text-align: center; font-weight: 600;">${it.qty}</td>
       </tr>
     `).join('');
+
+    const isAccountingReq = Boolean(req.requester_name && req.requester_name.toLowerCase().includes('compta'));
+    const validatorDisplay = formatValidatorName(req);
+    const validatedByPurchasing = isPurchasingValidator(req);
+    const validationText = isAccountingReq
+      ? (req.is_validated && validatorDisplay && !validatedByPurchasing ? `Validé par ${validatorDisplay}` : 'Feuille papier signée')
+      : (req.is_validated && validatorDisplay && !validatedByPurchasing)
+        ? `Validé par ${validatorDisplay}`
+        : 'En attente de validation';
     
     const printWindow = window.open('', '_blank');
     const htmlContent = `
@@ -553,7 +580,7 @@ const PurchasingDashboard = () => {
               <div class="section-title">Détails de la Demande</div>
               <div class="detail-item">Société : <span>${comp}</span></div>
               <div class="detail-item">Date d'enregistrement : <span>${req.date_created}</span></div>
-              <div class="detail-item">Validation : <span>${req.is_validated ? `Validé (${req.validated_by_name || 'Achats'})` : (req.requester_name && req.requester_name.toLowerCase().includes('compta')) ? 'Feuille papier signée' : 'En attente'}</span></div>
+              <div class="detail-item">Validation : <span>${validationText}</span></div>
             </div>
           </div>
 
@@ -596,6 +623,11 @@ const PurchasingDashboard = () => {
   };
 
   const handleOpenApprove = async (req) => {
+    const isAccountingReq = Boolean(req.requester_name && req.requester_name.toLowerCase().includes('compta'));
+    if (!req.is_validated && !isAccountingReq) {
+      return toast.error("Cette demande n'est pas encore validée par son validateur.");
+    }
+
     setSelectedRequest(req);
     setItemApprovals(req.items ? req.items.map(it => ({ ...it, supplier: '', price: '' })) : []);
     setSuggestedSuppliers([]);
@@ -630,6 +662,13 @@ const PurchasingDashboard = () => {
   const handleConfirmOrder = async (e) => {
     e.preventDefault();
     try {
+      const isAccountingReq = Boolean(
+        selectedRequest?.requester_name && selectedRequest.requester_name.toLowerCase().includes('compta')
+      );
+      if (!selectedRequest?.is_validated && !isAccountingReq) {
+        return toast.error("Cette demande n'est pas encore validée par son validateur.");
+      }
+
       // Validation: Ensure all items have a supplier and price
       if (itemApprovals.some(it => !it.supplier || !it.price)) {
         return toast.error("Veuillez renseigner le fournisseur et le prix pour tous les articles.");
@@ -637,8 +676,6 @@ const PurchasingDashboard = () => {
 
       const payload = {
         status: 'Commandé',
-        is_validated: true,
-        validated_by: parseInt(userId || '1'),
         items: itemApprovals.map(it => ({
           ...it,
           price: it.price.includes('MAD') ? it.price : `${it.price} MAD`
@@ -647,7 +684,7 @@ const PurchasingDashboard = () => {
       await updateRequest(selectedRequest.id, payload);
       setIsApproveModalOpen(false);
       setSelectedRequest(null);
-      toast.success("La commande a été validée avec succès !");
+      toast.success("La commande a été enregistrée avec succès !");
       await loadRequests();
     } catch (err) {
       console.error(err);
@@ -956,7 +993,7 @@ const PurchasingDashboard = () => {
                     </td>
                     <td style={{ maxWidth: '200px', wordBreak: 'break-all' }}>{req.assignment}</td>
                     <td>
-                      {req.is_validated ? (
+                      {req.is_validated && !isPurchasingValidator(req) ? (
                         <span className="badge" style={{ 
                           backgroundColor: '#dcfce7', 
                           color: '#15803d', 
@@ -967,7 +1004,7 @@ const PurchasingDashboard = () => {
                           fontWeight: 600,
                           display: 'inline-block'
                         }}>
-                          Validé ({req.validated_by_name === 'man@sefamar.ma' ? 'Mme EL MANSOURI' : req.validated_by_name === 'chadi@sefamar.ma' ? 'Chadi' : req.validated_by_name === 'obelkadi.man@sefamar.ma' ? 'O. BELKADI (Commercial)' : req.validated_by_name === 'g.benelhassane@sefamar.ma' ? 'Mme BENELHASSANE' : req.validated_by_name || 'Achats'})
+                          Validé ({formatValidatorName(req)})
                         </span>
                       ) : (req.requester_name && req.requester_name.toLowerCase().includes('compta')) ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', alignItems: 'flex-start' }}>
@@ -981,17 +1018,19 @@ const PurchasingDashboard = () => {
                             fontWeight: 600,
                             display: 'inline-block'
                           }}>
-                            Feuille signée reçue
+                            {req.is_validated ? 'Feuille signée vérifiée' : 'Feuille signée reçue'}
                           </span>
-                          <button 
-                            type="button" 
-                            className="btn btn-outline" 
-                            style={{ padding: '0.2rem 0.45rem', fontSize: '0.7rem', borderColor: '#16a34a', color: '#16a34a', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', backgroundColor: '#f0fdf4' }}
-                            onClick={() => handleValidatePaper(req.id)}
-                            title="Confirmer la validation de la feuille signée reçue"
-                          >
-                            <Check size={12} /> Valider la signature
-                          </button>
+                          {!req.is_validated && (
+                            <button 
+                              type="button" 
+                              className="btn btn-outline" 
+                              style={{ padding: '0.2rem 0.45rem', fontSize: '0.7rem', borderColor: '#16a34a', color: '#16a34a', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', backgroundColor: '#f0fdf4' }}
+                              onClick={() => handleValidatePaper(req.id)}
+                              title="Confirmer la validation de la feuille signée reçue"
+                            >
+                              <Check size={12} /> Valider la signature
+                            </button>
+                          )}
                         </div>
                       ) : (
                         <span className="badge" style={{ 
@@ -1018,7 +1057,16 @@ const PurchasingDashboard = () => {
                         <button className="btn btn-outline" style={{ padding: '0.25rem 0.5rem' }} onClick={() => handleOpenEdit(req)} title="Modifier">
                           <Edit2 size={14} />
                         </button>
-                        <button className="btn btn-primary" style={{ padding: '0.25rem 0.5rem', backgroundColor: 'var(--color-success)' }} onClick={() => handleOpenApprove(req)} title="Approuver et Commander">
+                        <button
+                          className="btn btn-primary"
+                          style={{
+                            padding: '0.25rem 0.5rem',
+                            backgroundColor: 'var(--color-success)',
+                            opacity: (req.is_validated || (req.requester_name && req.requester_name.toLowerCase().includes('compta'))) ? 1 : 0.5
+                          }}
+                          onClick={() => handleOpenApprove(req)}
+                          title={(req.is_validated || (req.requester_name && req.requester_name.toLowerCase().includes('compta'))) ? "Approuver et Commander" : "En attente de validation par un validateur"}
+                        >
                           <Check size={14} />
                         </button>
                         <button className="btn btn-danger" style={{ padding: '0.25rem 0.5rem' }} onClick={() => handleOpenRefuse(req)} title="Refuser">
@@ -1588,9 +1636,11 @@ const PurchasingDashboard = () => {
                 <div>
                   <p className="text-xs text-muted">Validation</p>
                   <p style={{ fontWeight: 600 }}>
-                    {detailsRequest.is_validated 
-                      ? `Validé par ${detailsRequest.validated_by_name === 'man@sefamar.ma' ? 'Mme EL MANSOURI' : detailsRequest.validated_by_name === 'chadi@sefamar.ma' ? 'Chadi Ismail' : detailsRequest.validated_by_name === 'obelkadi.man@sefamar.ma' ? 'O. BELKADI (Commercial)' : detailsRequest.validated_by_name === 'g.benelhassane@sefamar.ma' ? 'Mme BENELHASSANE' : detailsRequest.validated_by_name}` 
-                      : 'Non validé'}
+                    {detailsRequest.is_validated && !isPurchasingValidator(detailsRequest)
+                      ? `Validé par ${formatValidatorName(detailsRequest)}`
+                      : (detailsRequest.requester_name && detailsRequest.requester_name.toLowerCase().includes('compta'))
+                        ? 'Feuille papier signée'
+                        : 'Non validé'}
                   </p>
                 </div>
                 <div>

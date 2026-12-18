@@ -521,7 +521,19 @@ class PurchaseRequestViewSet(viewsets.ModelViewSet):
                 data['items'] = json.loads(data['items'])
             except json.JSONDecodeError:
                 pass
-                
+
+        # Préserver le validateur exact si la demande est déjà validée
+        if instance.is_validated and instance.validated_by_id:
+            data.pop('validated_by', None)
+            data.pop('is_validated', None)
+        elif 'validated_by' in data and data.get('validated_by'):
+            # Ne pas enregistrer un compte Achats comme validateur lors d'une mise à jour/commande
+            val_candidate = User.objects.filter(id=data.get('validated_by')).first()
+            val_role = getattr(getattr(val_candidate, 'profile', None), 'role', None)
+            if val_role == 'purchasing':
+                data.pop('validated_by', None)
+                data.pop('is_validated', None)
+
         serializer = self.get_serializer(instance, data=data, partial=partial)
         serializer.is_valid(raise_exception=True)
         self.perform_update(serializer)

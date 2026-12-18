@@ -228,7 +228,7 @@ const ValidationDashboard = () => {
           const reqCity = getRequestCity(req).toUpperCase();
           if (reqCity !== cityFilter.toUpperCase()) return false;
         }
-        return isSuperUser || req.validated_by === currentUserId || req.validated_by_name === userName;
+        return isSuperUser || req.validated_by === currentUserId || req.validated_by_username === userName || req.validated_by_name === userName;
       });
       setHistoryRequests(historyValidation);
     } catch (err) {
